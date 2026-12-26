@@ -21,6 +21,7 @@ import { isMatchingPathname } from '~/utils/isMatchingPathname';
 type NavigateToRecordPageParams = {
   objectNameSingular: string;
   recordId: string;
+  tabId?: string;
 };
 
 export const useNavigateToRecordPageFromSidePanel = () => {
@@ -35,7 +36,7 @@ export const useNavigateToRecordPageFromSidePanel = () => {
   )?.instanceId;
 
   const navigateToRecordPage = useCallback(
-    ({ objectNameSingular, recordId }: NavigateToRecordPageParams) => {
+    ({ objectNameSingular, recordId, tabId }: NavigateToRecordPageParams) => {
       const currentRoutedLocation = store
         .get(sidePanelNavigationStackState.atom)
         .at(-1)?.routedLocation;
@@ -73,17 +74,23 @@ export const useNavigateToRecordPageFromSidePanel = () => {
 
       // A full page already on this record shows its current tab, so there is
       // no earlier visit to forget and the URL carries any tab change over.
-      if (!isMatchingPathname(window.location.pathname, recordPath)) {
+      // An explicit tab is the destination the caller asked to open.
+      if (
+        isDefined(tabId) ||
+        !isMatchingPathname(window.location.pathname, recordPath)
+      ) {
         setRecordPageActiveTabId({
           recordId,
           objectNameSingular,
-          tabId: isDefined(sidePanelTabListInstanceId)
-            ? store.get(
-                activeTabIdComponentState.atomFamily({
-                  instanceId: sidePanelTabListInstanceId,
-                }),
-              )
-            : null,
+          tabId: isDefined(tabId)
+            ? tabId
+            : isDefined(sidePanelTabListInstanceId)
+              ? store.get(
+                  activeTabIdComponentState.atomFamily({
+                    instanceId: sidePanelTabListInstanceId,
+                  }),
+                )
+              : null,
           store,
         });
       }
@@ -98,9 +105,10 @@ export const useNavigateToRecordPageFromSidePanel = () => {
           : undefined,
         {
           surface: 'main',
-          hash:
-            expandedRoutedLocation?.hash ??
-            `#${encodeURIComponent(fallbackTabId)}`,
+          hash: isDefined(tabId)
+            ? `#${encodeURIComponent(tabId)}`
+            : (expandedRoutedLocation?.hash ??
+              `#${encodeURIComponent(fallbackTabId)}`),
           onDestinationPageInitialization: (destinationPageId) =>
             store.set(
               contextStoreRecordShowParentViewComponentState.atomFamily({
